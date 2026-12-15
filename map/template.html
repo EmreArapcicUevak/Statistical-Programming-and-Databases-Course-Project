@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bicing stations through a typical day, 2024</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --surface-1: #ffffff; --surface-2: #f5f5f5; --border: #dcdcdc;
+    --text-primary: #191919; --text-secondary: #666666;
+    --series-1: #257de0; --series-2: #f47230;
+    --band-0: #84b9f3; --band-1: #519ced; --band-2: #257de0; --band-3: #1b64be; --band-4: #0e3d7e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --surface-1: #191919; --surface-2: #262626; --border: #3d3d3d;
+      --text-primary: #efefef; --text-secondary: #9c9c9c;
+      --series-1: #338ced; --series-2: #e76624;
+      --band-0: #1757ac; --band-1: #2370cd; --band-2: #338ced; --band-3: #6aabf1; --band-4: #b6d5f8;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text-primary); background: var(--surface-1); display: flex; flex-direction: column; }
+  header { padding: 10px 16px 8px; border-bottom: 1px solid var(--border); }
+  h1 { font-size: 17px; margin: 0; font-weight: 650; }
+  header p { margin: 2px 0 0; color: var(--text-secondary); font-size: 13px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 8px 16px; border-bottom: 1px solid var(--border); }
+  .group { display: flex; align-items: center; gap: 6px; }
+  .group > span { color: var(--text-secondary); font-size: 12px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .seg button { font: inherit; font-size: 13px; padding: 4px 10px; border: 0; background: var(--surface-1); color: var(--text-primary); cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--border); }
+  .seg button[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); }
+  #play { font: inherit; font-size: 13px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-1); color: var(--text-primary); cursor: pointer; min-width: 64px; }
+  #time { width: 260px; }
+  #clock { font-variant-numeric: tabular-nums; font-weight: 650; font-size: 16px; min-width: 48px; }
+  main { flex: 1; display: flex; min-height: 0; }
+  #map { flex: 1; min-width: 0; background: var(--surface-2); }
+  aside { width: 350px; border-left: 1px solid var(--border); padding: 12px 14px; overflow-y: auto; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tile { background: var(--surface-2); border-radius: 8px; padding: 8px 10px; }
+  .tile.wide { grid-column: 1 / -1; }
+  .tile .k { font-size: 12px; color: var(--text-secondary); }
+  .tile .v { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .tile .s { font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+  h2 { font-size: 14px; margin: 16px 0 2px; font-weight: 650; }
+  .sub { font-size: 12px; color: var(--text-secondary); margin: 0 0 6px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--text-secondary); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+  .legend .line i { width: 14px; height: 2px; border-radius: 0; vertical-align: 3px; }
+  .legend .ring i { background: transparent; border: 1.5px solid var(--text-secondary); }
+  #chartwrap { position: relative; }
+  #chart { width: 100%; height: auto; display: block; }
+  #chart text { fill: var(--text-secondary); font-size: 11px; }
+  #tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font-size: 12px; white-space: nowrap; display: none; box-shadow: 0 2px 8px rgba(0,0,0,.15); font-variant-numeric: tabular-nums; }
+  #tip i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+  #clear { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); border-radius: 6px; padding: 2px 8px; cursor: pointer; margin-left: 6px; }
+  .note { font-size: 12px; color: var(--text-secondary); margin-top: 14px; }
+  .leaflet-tooltip { font: 12px/1.35 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  @media (max-width: 800px) { main { flex-direction: column; } aside { width: auto; border-left: 0; border-top: 1px solid var(--border); max-height: 45%; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Bicing stations through a typical day, 2024</h1>
+  <p>Average number of bikes available at each station, by half hour. Circle size is the number of bikes; colour is the station's altitude.</p>
+</header>
+<div class="controls">
+  <div class="group"><span>Bikes</span>
+    <div class="seg" id="metric">
+      <button data-v="all" aria-pressed="true">All</button><button data-v="mech">Mechanical</button><button data-v="ebike">Electric</button>
+    </div>
+  </div>
+  <div class="group"><span>Day</span>
+    <div class="seg" id="daytype">
+      <button data-v="0" aria-pressed="true">Weekday</button><button data-v="1">Weekend</button>
+    </div>
+  </div>
+  <div class="group"><span>Time</span>
+    <button id="play">Play</button>
+    <input id="time" type="range" min="0" max="47" step="1" value="32" aria-label="Time of day">
+    <span id="clock">16:00</span>
+  </div>
+</div>
+<main>
+  <div id="map"></div>
+  <aside>
+    <div class="tiles">
+      <div class="tile wide"><div class="k">Bikes available across the city</div><div class="v" id="t-total"></div><div class="s" id="t-split"></div></div>
+      <div class="tile"><div class="k">Fill level, low stations</div><div class="v" id="t-low"></div><div class="s">below 20 m</div></div>
+      <div class="tile"><div class="k">Fill level, high stations</div><div class="v" id="t-high"></div><div class="s">65 m and above</div></div>
+    </div>
+
+    <h2><span id="c-title">All stations</span><button id="clear" hidden>Show all</button></h2>
+    <p class="sub" id="c-sub"></p>
+    <div class="legend">
+      <span class="line"><i style="background:var(--series-1)"></i>Mechanical</span>
+      <span class="line"><i style="background:var(--series-2)"></i>Electric</span>
+    </div>
+    <div id="chartwrap"><svg id="chart" viewBox="0 0 320 190" role="img" aria-label="Bikes available by time of day"></svg><div id="tip"></div></div>
+    <p class="sub" id="c-now"></p>
+
+    <h2>Map legend</h2>
+    <p class="sub">Station altitude</p>
+    <div class="legend" id="bands"></div>
+    <p class="sub" style="margin-top:8px">Bikes available (circle area)</p>
+    <div class="legend" id="sizes"></div>
+    <div class="legend" style="margin-top:4px"><span class="ring"><i></i>Fewer than 0.5 bikes on average</span></div>
+
+    <p class="note">Hover a station for its numbers, click it to see its daily profile. Averages over all of 2024, counting only the moments when the station was in service. Fill level is bikes divided by bikes plus free docks. Data: Open Data BCN (Ajuntament de Barcelona).</p>
+  </aside>
+</main>
+<script>
+const D = /*DATA*/null;
+const S = D.stations.map(([id, name, lat, lon, alt, cap]) => ({ id, name, lat, lon, alt, cap }));
+const BANDS = [[20, 'Under 20 m'], [40, '20 to 40 m'], [65, '40 to 65 m'], [100, '65 to 100 m'], [Infinity, '100 m and above']];
+const band = alt => BANDS.findIndex(b => alt < b[0]);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const state = { metric: 'all', dt: 0, bin: 32, sel: null, timer: null };
+const fmtTime = b => String(Math.floor(b / 2)).padStart(2, '0') + ':' + (b % 2 ? '30' : '00');
+const f1 = v => v.toFixed(1);
+
+const val = (key, i, bin = state.bin) => D[key][state.dt][bin][i] / 10;
+const shown = (i, bin) => state.metric === 'all' ? val('mech', i, bin) + val('ebike', i, bin) : val(state.metric, i, bin);
+
+// ---- map
+const map = L.map('map', { preferCanvas: true, zoomSnap: 0.5, maxZoom: 16 }).setView([41.4, 2.168], 13);
+let tiles;
+function setTiles() {
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  if (tiles) tiles.remove();
+  tiles = L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${dark ? 'Dark' : 'Light'}_Gray_Base/MapServer/tile/{z}/{y}/{x}`, {
+    maxZoom: 16,
+    attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'
+  }).addTo(map);
+}
+const scale = () => 2.6 * Math.pow(2, (map.getZoom() - 13) / 2);
+const markers = S.map((s, i) => {
+  const m = L.circleMarker([s.lat, s.lon], { radius: 4, weight: 1.5 }).addTo(map);
+  m.bindTooltip(() => {
+    const me = val('mech', i), eb = val('ebike', i), dk = val('docks', i);
+    return `<b>${s.name}</b><br>Altitude ${s.alt} m, ${s.cap} docks<br>` +
+      `Mechanical ${f1(me)} &middot; Electric ${f1(eb)}<br>Free docks ${f1(dk)}`;
+  }, { direction: 'top', sticky: true });
+  m.on('click', () => { state.sel = i; render(); });
+  return m;
+});
+
+function drawMap() {
+  const k = scale(), surface = css('--surface-1'), ink = css('--text-primary');
+  S.forEach((s, i) => {
+    const v = shown(i), c = css('--band-' + band(s.alt)), sel = state.sel === i;
+    if (v < 0.5) markers[i].setStyle({ fillOpacity: 0, color: sel ? ink : c, weight: sel ? 3 : 1.5 });
+    else markers[i].setStyle({ fillColor: c, fillOpacity: 0.9, color: sel ? ink : surface, weight: sel ? 3 : 1 });
+    markers[i].setRadius(v < 0.5 ? 3 : Math.max(3, k * Math.sqrt(v)));
+  });
+  if (state.sel !== null) markers[state.sel].bringToFront();
+}
+
+// ---- tiles
+function drawTiles() {
+  let me = 0, eb = 0; const fill = { low: [], high: [] };
+  S.forEach((s, i) => {
+    const m = val('mech', i), e = val('ebike', i), d = val('docks', i);
+    me += m; eb += e;
+    if (m + e + d > 0) { if (s.alt < 20) fill.low.push((m + e) / (m + e + d)); else if (s.alt >= 65) fill.high.push((m + e) / (m + e + d)); }
+  });
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+  const n = v => Math.round(v).toLocaleString('en-GB');
+  document.getElementById('t-total').textContent = n(me + eb);
+  document.getElementById('t-split').textContent = `${n(me)} mechanical, ${n(eb)} electric, at ${S.length} stations`;
+  document.getElementById('t-low').textContent = Math.round(mean(fill.low) * 100) + '%';
+  document.getElementById('t-high').textContent = Math.round(mean(fill.high) * 100) + '%';
+}
+
+// ---- chart
+const svg = document.getElementById('chart'), tip = document.getElementById('tip');
+const G = { l: 30, r: 10, t: 10, b: 24, w: 320, h: 190 };
+const xOf = b => G.l + b / 47 * (G.w - G.l - G.r);
+let series = null, yMax = 1;
+function profile(key) {
+  const out = [];
+  for (let b = 0; b < 48; b++) {
+    if (state.sel !== null) out.push(val(key, state.sel, b));
+    else { let t = 0; for (let i = 0; i < S.length; i++) t += val(key, i, b); out.push(t / S.length); }
+  }
+  return out;
+}
+function drawChart() {
+  series = { mech: profile('mech'), ebike: profile('ebike') };
+  const top = Math.max(...series.mech, ...series.ebike, 1);
+  const step = top > 20 ? 10 : top > 8 ? 5 : top > 4 ? 2 : 1;
+  yMax = Math.ceil(top / step) * step;
+  const yOf = v => G.t + (1 - v / yMax) * (G.h - G.t - G.b);
+  const path = a => a.map((v, b) => (b ? 'L' : 'M') + xOf(b).toFixed(1) + ' ' + yOf(v).toFixed(1)).join('');
+  let h = '';
+  for (let v = 0; v <= yMax; v += step) h += `<line x1="${G.l}" x2="${G.w - G.r}" y1="${yOf(v)}" y2="${yOf(v)}" stroke="var(--border)" stroke-width="1"/><text x="${G.l - 6}" y="${yOf(v) + 4}" text-anchor="end">${v}</text>`;
+  [0, 12, 24, 36].forEach(b => h += `<text x="${xOf(b)}" y="${G.h - 6}" text-anchor="${b ? 'middle' : 'start'}">${fmtTime(b)}</text>`);
+  h += `<line id="now" y1="${G.t}" y2="${G.h - G.b}" stroke="var(--text-secondary)" stroke-width="1" stroke-dasharray="3 3"/>`;
+  h += `<path d="${path(series.mech)}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round"/>`;
+  h += `<path d="${path(series.ebike)}" fill="none" stroke="var(--series-2)" stroke-width="2" stroke-linejoin="round"/>`;
+  h += `<line id="cross" y1="${G.t}" y2="${G.h - G.b}" stroke="var(--text-primary)" stroke-width="1" visibility="hidden"/>`;
+  h += `<rect id="hit" x="${G.l}" y="${G.t}" width="${G.w - G.l - G.r}" height="${G.h - G.t - G.b}" fill="transparent" style="cursor:pointer"/>`;
+  svg.innerHTML = h;
+  const s = state.sel === null ? null : S[state.sel];
+  document.getElementById('c-title').textContent = s ? s.name : 'All stations';
+  document.getElementById('c-sub').textContent = s ? `Altitude ${s.alt} m, ${s.cap} docks. Average bikes available.` : 'Average bikes available per station.';
+  document.getElementById('clear').hidden = !s;
+  const hit = svg.querySelector('#hit');
+  const binAt = ev => { const r = svg.getBoundingClientRect(); const x = (ev.clientX - r.left) / r.width * G.w; return Math.max(0, Math.min(47, Math.round((x - G.l) / (G.w - G.l - G.r) * 47))); };
+  hit.addEventListener('mousemove', ev => {
+    const b = binAt(ev), c = svg.querySelector('#cross');
+    c.setAttribute('x1', xOf(b)); c.setAttribute('x2', xOf(b)); c.setAttribute('visibility', 'visible');
+    tip.innerHTML = `<b>${fmtTime(b)}</b><br><i style="background:var(--series-1)"></i>Mechanical ${f1(series.mech[b])}<br><i style="background:var(--series-2)"></i>Electric ${f1(series.ebike[b])}`;
+    tip.style.display = 'block';
+    const r = svg.getBoundingClientRect(), px = xOf(b) / G.w * r.width;
+    tip.style.left = (px > r.width / 2 ? px - tip.offsetWidth - 10 : px + 10) + 'px'; tip.style.top = '8px';
+  });
+  hit.addEventListener('mouseleave', () => { tip.style.display = 'none'; svg.querySelector('#cross').setAttribute('visibility', 'hidden'); });
+  hit.addEventListener('click', ev => { state.bin = binAt(ev); render(); });
+  drawNow();
+}
+function drawNow() {
+  const n = svg.querySelector('#now'); if (!n) return;
+  n.setAttribute('x1', xOf(state.bin)); n.setAttribute('x2', xOf(state.bin));
+  document.getElementById('c-now').textContent = `At ${fmtTime(state.bin)}: ${f1(series.mech[state.bin])} mechanical, ${f1(series.ebike[state.bin])} electric.`;
+}
+
+// ---- legend
+function drawLegend() {
+  document.getElementById('bands').innerHTML = BANDS.map((b, i) => `<span><i style="background:var(--band-${i})"></i>${b[1]}</span>`).join('');
+  const k = scale();
+  document.getElementById('sizes').innerHTML = [2, 10, 25].map(v => { const d = Math.round(2 * Math.max(3, k * Math.sqrt(v))); return `<span><i style="width:${d}px;height:${d}px;background:var(--text-secondary);vertical-align:middle"></i>${v}</span>`; }).join('');
+}
+
+// ---- wiring
+let lastKey = '';
+function render() {
+  document.getElementById('time').value = state.bin;
+  document.getElementById('clock').textContent = fmtTime(state.bin);
+  drawMap(); drawTiles();
+  const key = state.dt + '|' + state.sel;
+  if (key !== lastKey) { drawChart(); lastKey = key; } else drawNow();
+}
+function segment(id, prop, parse) {
+  const el = document.getElementById(id);
+  el.addEventListener('click', ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    el.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    state[prop] = parse(b.dataset.v); render();
+  });
+}
+segment('metric', 'metric', v => v);
+segment('daytype', 'dt', Number);
+document.getElementById('time').addEventListener('input', ev => { state.bin = +ev.target.value; render(); });
+document.getElementById('clear').addEventListener('click', () => { state.sel = null; render(); });
+document.getElementById('play').addEventListener('click', ev => {
+  if (state.timer) { clearInterval(state.timer); state.timer = null; ev.target.textContent = 'Play'; return; }
+  ev.target.textContent = 'Pause';
+  state.timer = setInterval(() => { state.bin = (state.bin + 1) % 48; render(); }, 450);
+});
+map.on('zoomend', () => { drawMap(); drawLegend(); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { setTiles(); render(); });
+map.fitBounds(L.latLngBounds(S.map(s => [s.lat, s.lon])), { padding: [20, 20] });
+setTiles(); drawLegend(); render();
+</script>
+</body>
+</html>

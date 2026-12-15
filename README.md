@@ -18,7 +18,7 @@ No account or token is needed: the 2024 files are public. If that ever changes, 
 
 ## See the map
 
-Open `map/bicing_map.html` in a browser (double-click it, or `open map/bicing_map.html` on macOS). It needs an internet connection for the background map. A built copy is in the repository, so this works without downloading the data.
+`setup.sh` builds `map/bicing_map.html`. Open it in a browser (double-click it, or `open map/bicing_map.html` on macOS). It needs an internet connection for the background map. To rebuild it after the data changes, run `python map/build_map.py`.
 
 ## Data sources
 
