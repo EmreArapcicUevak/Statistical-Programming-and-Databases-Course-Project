@@ -8,7 +8,7 @@ Output (all under data/, which is not tracked by git):
   data/stations.parquet       one row per station (location, altitude, capacity)
   data/weather_2024.csv       daily Meteocat measurements, as published
 
-Needs the `duckdb` package and a 7-Zip command line tool (7zz, 7z or 7za).
+Needs the `duckdb` and `python-dotenv` packages and a 7-Zip command line tool (7zz, 7z or 7za).
 
 The 2024 history files are public, so no access token is needed. If the portal
 ever asks for one, put it in a file called .env next to this script
@@ -24,6 +24,7 @@ import urllib.request
 from pathlib import Path
 
 import duckdb
+from dotenv import load_dotenv
 
 YEAR = 2024
 API = "https://opendata-ajuntament.barcelona.cat/data/api/3/action/package_show?id="
@@ -31,18 +32,15 @@ DATA = Path(__file__).parent / "data"
 RAW = DATA / "raw"
 STATUS = DATA / "status"
 
+load_dotenv(Path(__file__).parent / ".env")  # does nothing if the file is missing
+
 
 def headers() -> dict[str, str]:
     """Request headers, with the portal token if one is set in .env or the environment."""
-    env = Path(__file__).parent / ".env"
-    if env.exists():
-        for line in env.read_text().splitlines():
-            key, sep, value = line.partition("=")
-            if sep and not key.strip().startswith("#"):
-                os.environ.setdefault(key.strip(), value.strip().strip("'\""))
     out = {"User-Agent": "Mozilla/5.0"}
-    if os.environ.get("BCN_OPENDATA_TOKEN"):
-        out["Authorization"] = os.environ["BCN_OPENDATA_TOKEN"]
+    token = os.getenv("BCN_OPENDATA_TOKEN")
+    if token:
+        out["Authorization"] = token
     return out
 
 
